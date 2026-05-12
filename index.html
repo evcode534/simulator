@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SDI 矩陣切換器 - 教學旗艦版</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; background-color: #f5f5f5; margin: 0; }
+  
+  /* 頂部標題與選單列 */
+  .header-area { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  h2 { border-left: 5px solid #333; padding-left: 10px; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px;}
+  .controls-area { display: flex; gap: 10px; align-items: center; }
+  
+  /* 動態狀態徽章 */
+  .mode-badge {
+    padding: 4px 12px; border-radius: 20px; font-size: 14px; font-weight: bold; color: white; letter-spacing: 1px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s;
+  }
+  .badge-teaching { background-color: #5cb85c; } 
+  .badge-beginner { background-color: #f0ad4e; } 
+  .badge-advanced { background-color: #d9534f; animation: pulse 2s infinite; }
+  @keyframes pulse {
+    0% { opacity: 1; box-shadow: 0 0 0 0 rgba(217, 83, 79, 0.7); }
+    50% { opacity: 0.85; box-shadow: 0 0 0 10px rgba(217, 83, 79, 0); }
+    100% { opacity: 1; box-shadow: 0 0 0 0 rgba(217, 83, 79, 0); }
+  }
+
+  #mode-selector { font-size: 14px; padding: 7px; border-radius: 4px; border: 2px solid #333; font-weight: bold; cursor: pointer; background: #fff; }
+  #setting-btn { font-size: 14px; padding: 8px 15px; cursor: pointer; background: #333; color: white; border: none; border-radius: 4px; font-weight: bold;}
+  #setting-btn:hover { background: #555; }
+  
+  /* 場景快捷鍵區塊 */
+  .scene-bar { display: flex; gap: 10px; margin-top: 15px; margin-bottom: 10px; flex-wrap: wrap; background: #e0e0e0; padding: 10px; border-radius: 6px; border: 1px solid #ccc; transition: all 0.3s;}
+  .btn-scene { background: #6f42c1; color: white; border: none; padding: 10px 20px; border-radius: 4px; font-size: 15px; font-weight: bold; cursor: pointer; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.2);}
+  .btn-scene:hover { background: #563d7c; transform: translateY(-1px); }
+  .btn-scene:active { transform: translateY(1px); box-shadow: none; }
+  .btn-scene.active-scene { background: #28a745; box-shadow: 0 0 10px rgba(40, 167, 69, 0.6); border: 2px solid #fff; }
+  .btn-scene.active-scene:hover { background: #218838; }
+
+  /* 教學說明卡片 */
+  .teaching-card {
+    margin-bottom: 25px; padding: 15px 20px; border-radius: 6px; border-left: 6px solid; transition: all 0.3s;
+  }
+  .teaching-card.match { background-color: #e8f4f8; border-color: #0275d8; }
+  .teaching-card.manual { background-color: #fcf8e3; border-color: #f0ad4e; }
+  .teaching-card h4 { margin: 0 0 8px 0; font-size: 16px; color: #333; }
+  .teaching-card p { margin: 0; font-size: 15px; color: #555; line-height: 1.5; font-weight: bold;}
+
+  .scroll-container { overflow-x: auto; padding-bottom: 10px; }
+  .btn-grid { display: grid; grid-template-columns: repeat(8, minmax(130px, 1fr)); gap: 10px; min-width: 1100px; }
+  .btn-item { display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: flex-end;}
+
+  /* 160x90 相框 */
+  .img-frame {
+    width: 160px; height: 90px; background-color: #ddd; border: none; border-radius: 4px;
+    margin: 5px 0; display: flex; justify-content: center; align-items: center; overflow: hidden; transition: all 0.3s;
+  }
+  .img-frame img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* 標籤 */
+  .label {
+    font-size: 13px; font-weight: bold; height: 36px; width: 100%; display: flex; align-items: center; justify-content: center; 
+    margin: 2px 0; border-radius: 4px; border: 1px solid black; color: black; background-color: transparent; line-height: 1.2; transition: all 0.3s;
+  }
+  .label.active { background-color: black !important; color: white !important; border-color: black; }
+
+  /* 按鈕 */
+  button.matrix-btn {
+    width: 100%; height: 50px; font-size: 16px; font-weight: bold; cursor: pointer; background-color: #eee; border-radius: 4px; border: 3px solid #333; margin: 5px 0;
+  }
+  button.matrix-btn.yellow { background-color: yellow !important; border-color: #000; box-shadow: 0 0 10px rgba(255,255,0,0.6); }
+
+  /* 表格 */
+  table { border-collapse: collapse; margin-top: 20px; width: 100%; background-color: white; min-width: 1100px; }
+  th, td { border: 1px solid #aaa; padding: 8px; text-align: center; font-size: 12px;}
+  th { background-color: #eee; }
+  .active-cell { background-color: #fffde7; font-weight: bold; font-size: 16px;}
+
+  /* ===== 模式切換核心 CSS (已更新進階模式隱藏邏輯) ===== */
+  body.mode-beginner .img-frame { display: none !important; }
+  body.mode-advanced .img-frame { display: none !important; }
+  body.mode-advanced .label { display: none !important; }
+  body.mode-advanced .scene-bar { display: none !important; }
+  body.mode-advanced .teaching-card { display: none !important; }
+  /* ==================================================== */
+
+  /* 設定面板 */
+  #settings-panel {
+    display: none; background: white; padding: 20px; border: 2px solid #333; position: fixed; top: 2%; left: 2%; right: 2%; bottom: 2%; overflow-y: auto; z-index: 100; box-shadow: 0 0 20px rgba(0,0,0,0.5);
+  }
+  
+  .scene-manage-area { background: #f9f9f9; border: 1px solid #ddd; padding: 15px; border-radius: 6px; margin-bottom: 20px; }
+  .scene-list { list-style: none; padding: 0; margin: 10px 0 0 0; display: flex; flex-direction: column; gap: 8px;}
+  .scene-list li { background: white; border: 1px solid #ccc; padding: 8px 12px; border-radius: 4px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+  .scene-info { display: flex; flex-direction: column; gap: 4px; }
+  .scene-info-title { font-weight: bold; font-size: 15px; color: #0275d8; }
+  .scene-info-desc { font-size: 13px; color: #555; }
+  .btn-del-scene { background: #d9534f; color: white; border: none; border-radius: 3px; cursor: pointer; padding: 5px 10px; font-size: 12px; font-weight: bold;}
+
+  .setting-row { display: flex; flex-wrap: wrap; margin-bottom: 15px; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px; gap: 10px;}
+  .setting-col { flex: 1; min-width: 120px; display: flex; flex-direction: column;}
+  .setting-col.wide { flex: 2; min-width: 250px; }
+  .setting-col label { font-weight: bold; margin-bottom: 5px; font-size: 13px; color: #444;}
+  .setting-col input[type="text"], .setting-col select { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px;}
+  
+  .settings-actions { text-align: center; margin-top: 20px; padding-top: 20px; border-top: 2px solid #333; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;}
+  .settings-actions button { padding: 10px 20px; cursor: pointer; border-radius: 4px; font-size: 15px; border: none; color: white; font-weight: bold; }
+  .btn-save { background: #5cb85c; } .btn-export { background: #0275d8; } .btn-import { background: #5bc0de; } .btn-reset { background: #f0ad4e; } .btn-close { background: #d9534f; }
+  .settings-actions button:hover { filter: brightness(0.9); }
+</style>
+</head>
+<body>
+
+<input type="file" id="import-file" style="display:none" accept=".json" onchange="handleImport(event)">
+
+<div id="settings-panel">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <h3 style="margin:0;">⚙️ 系統設定 (修改後自動儲存於本機)</h3>
+    <button class="btn-close" onclick="toggleSettings()">❌ 關閉</button>
+  </div>
+
+  <div class="scene-manage-area">
+    <h4 style="margin-top:0; border-bottom: 2px solid #ccc; padding-bottom: 5px;">🎬 場景模式與教學說明管理</h4>
+    <div style="display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <input type="text" id="new-scene-name" placeholder="輸入模式名稱 (如: 共修模式)" style="padding: 8px; width: 250px; border: 1px solid #aaa; border-radius: 4px;">
+        <textarea id="new-scene-desc" placeholder="輸入教學說明 (為什麼這樣接？)" style="padding: 8px; width: 250px; height: 50px; border: 1px solid #aaa; border-radius: 4px; resize: none; font-family: inherit;"></textarea>
+      </div>
+      <button class="btn-save" style="height: 40px; margin-top: 5px;" onclick="saveCurrentAsScene()">➕ 儲存當前連線為此場景</button>
+      <span style="font-size: 12px; color: #666; margin-top: 15px;">(若名稱已存在則會直接覆蓋修改)</span>
+    </div>
+    <ul class="scene-list" id="scene-edit-list"></ul>
+  </div>
+
+  <div id="settings-content"></div>
+  
+  <div class="settings-actions">
+    <button class="btn-save" onclick="saveSettings()">💾 儲存頻道名稱/開機預設並套用</button>
+    <button class="btn-export" onclick="exportSettings()">📤 匯出完整設定檔</button>
+    <button class="btn-import" onclick="triggerImport()">📥 匯入設定檔</button>
+    <button class="btn-reset" onclick="clearSettings()">🗑️ 恢復出廠預設值</button>
+  </div>
+</div>
+
+<div class="header-area">
+  <h2>🎬 快捷場景切換 <span id="current-mode-badge" class="mode-badge badge-teaching">教學模式</span></h2>
+  <div class="controls-area">
+    <select id="mode-selector" onchange="changeMode()">
+      <option value="teaching">教學模式 (顯示圖/名/按鈕)</option>
+      <option value="beginner">入門模式 (隱藏監控畫面)</option>
+      <option value="advanced">進階模式 (盲切: 僅顯示按鈕)</option>
+    </select>
+    <button id="setting-btn" onclick="toggleSettings()">⚙️ 系統設定</button>
+  </div>
+</div>
+
+<div class="scene-bar" id="scene-bar-buttons"></div>
+
+<div id="teaching-card" class="teaching-card match">
+  <h4>📖 邏輯教學：<span id="tc-title">載入中...</span></h4>
+  <p id="tc-desc">正在分析連線狀態...</p>
+</div>
+
+<h2>📥 IN（輸入來源）</h2>
+<div class="scroll-container"><div class="btn-grid" id="in-buttons"></div></div>
+
+<h2 style="margin-top: 30px;">📤 OUT（輸出去向）</h2>
+<div class="scroll-container"><div class="btn-grid" id="out-buttons"></div></div>
+
+<h2 style="margin-top: 30px;">📊 面板對照表</h2>
+<div class="scroll-container"><table id="matrix-table"></table></div>
+
+<script>
+// 1. 系統基底預設值
+const defaultIN_NAMES  = { 1: "", 2: "", 3: "", 4: "", 5: "", 6: "", 7: "", 8: "" };
+const defaultOUT_NAMES = { 1: "", 2: "", 3: "", 4: "", 5: "", 6: "", 7: "", 8: "" };
+const defaultConnections = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 };
+
+const defaultPresets = {};
+
+const defaultImages = { 1: "", 2: "", 3: "", 4: "", 5: "", 6: "", 7: "", 8: "" };
+
+// 2. 變數初始化與舊資料升級
+let IN_NAMES = JSON.parse(localStorage.getItem("matrix_in_names")) || Object.assign({}, defaultIN_NAMES);
+let OUT_NAMES = JSON.parse(localStorage.getItem("matrix_out_names")) || Object.assign({}, defaultOUT_NAMES);
+let IN_IMAGES = JSON.parse(localStorage.getItem("matrix_in_images")) || Object.assign({}, defaultImages);
+let connections = JSON.parse(localStorage.getItem("matrix_connections")) || Object.assign({}, defaultConnections);
+let PRESETS = JSON.parse(localStorage.getItem("matrix_presets")) || Object.assign({}, defaultPresets);
+
+for(let key in PRESETS) {
+  if(!PRESETS[key].connections) {
+    let oldConn = PRESETS[key];
+    PRESETS[key] = { connections: oldConn, description: "無教學說明" };
+  }
+}
+
+let uiMode = localStorage.getItem("matrix_ui_mode") || "teaching";
+let currentOut = 1;
+
+// ===== 顯示邏輯 =====
+function changeMode() {
+  uiMode = document.getElementById("mode-selector").value;
+  const badge = document.getElementById("current-mode-badge");
+  document.body.classList.remove('mode-beginner', 'mode-advanced');
+  badge.classList.remove('badge-teaching', 'badge-beginner', 'badge-advanced');
+  
+  if(uiMode === 'teaching') {
+    badge.textContent = "🟢 教學模式"; badge.classList.add('badge-teaching');
+  } else if(uiMode === 'beginner') {
+    document.body.classList.add('mode-beginner'); badge.textContent = "🟠 入門訓練中 (無畫面)"; badge.classList.add('badge-beginner');
+  } else if(uiMode === 'advanced') {
+    document.body.classList.add('mode-advanced'); badge.textContent = "🔴 盲切訓練中 (無畫面與名稱)"; badge.classList.add('badge-advanced');
+  }
+  localStorage.setItem("matrix_ui_mode", uiMode);
+}
+
+function isSceneMatch(presetConns) {
+  for (let i = 1; i <= 8; i++) {
+    if (connections[i] !== presetConns[i]) return false;
+  }
+  return true;
+}
+
+// ===== 教學卡片更新邏輯 =====
+function updateTeachingCard() {
+  let matchedScene = null;
+  for(let sceneName in PRESETS) {
+    if (isSceneMatch(PRESETS[sceneName].connections)) {
+      matchedScene = sceneName; break;
+    }
+  }
+  
+  const cardWrap = document.getElementById("teaching-card");
+  const tcTitle = document.getElementById("tc-title");
+  const tcDesc = document.getElementById("tc-desc");
+  
+  if(matchedScene) {
+    cardWrap.className = "teaching-card match";
+    tcTitle.innerText = `【${matchedScene}】`;
+    tcDesc.innerText = PRESETS[matchedScene].description || "無特別說明。";
+  } else {
+    cardWrap.className = "teaching-card manual";
+    tcTitle.innerText = "【手動自訂連線】";
+    tcDesc.innerText = "⚠️ 目前的連線狀態為手動切換，不屬於任何預設教學場景。";
+  }
+}
+
+// ===== 場景模式核心邏輯 =====
+function renderSceneButtons() {
+  let html = "";
+  for(let sceneName in PRESETS) {
+    const isMatch = isSceneMatch(PRESETS[sceneName].connections);
+    const activeClass = isMatch ? "active-scene" : "";
+    const btnText = isMatch ? `🎬 ${sceneName} (作用中)` : `🎬 ${sceneName}`;
+    html += `<button class="btn-scene ${activeClass}" onclick="applyScene('${sceneName}')">${btnText}</button>`;
+  }
+  if(html === "") html = "<span style='color:#666; font-size:14px; padding:10px;'>尚無場景，請至「系統設定」中新增。</span>";
+  document.getElementById('scene-bar-buttons').innerHTML = html;
+  
+  updateTeachingCard(); 
+}
+
+function applyScene(sceneName) {
+  connections = Object.assign({}, PRESETS[sceneName].connections);
+  localStorage.setItem("matrix_connections", JSON.stringify(connections));
+  renderSceneButtons(); 
+  refreshLights(); refreshImages(); renderTable();
+}
+
+function saveCurrentAsScene() {
+  const nameInput = document.getElementById('new-scene-name');
+  const descInput = document.getElementById('new-scene-desc');
+  const sceneName = nameInput.value.trim();
+  const sceneDesc = descInput.value.trim();
+  
+  if(!sceneName) { alert("請輸入場景名稱！"); return; }
+  
+  PRESETS[sceneName] = {
+    connections: Object.assign({}, connections),
+    description: sceneDesc || "無特別說明"
+  };
+  localStorage.setItem("matrix_presets", JSON.stringify(PRESETS));
+  
+  nameInput.value = ""; descInput.value = "";
+  renderSceneButtons(); renderSceneEditList(); 
+  alert(`✅ 已成功儲存場景：「${sceneName}」`);
+}
+
+function deleteScene(sceneName) {
+  if(confirm(`確定要刪除場景「${sceneName}」嗎？`)) {
+    delete PRESETS[sceneName];
+    localStorage.setItem("matrix_presets", JSON.stringify(PRESETS));
+    renderSceneButtons(); renderSceneEditList();
+  }
+}
+
+function renderSceneEditList() {
+  let html = "";
+  for(let sceneName in PRESETS) {
+    const desc = PRESETS[sceneName].description;
+    html += `
+      <li>
+        <div class="scene-info">
+          <span class="scene-info-title">${sceneName}</span>
+          <span class="scene-info-desc">📝 ${desc}</span>
+        </div>
+        <button class="btn-del-scene" onclick="deleteScene('${sceneName}')">❌ 刪除</button>
+      </li>`;
+  }
+  document.getElementById('scene-edit-list').innerHTML = html;
+}
+
+// ===== 主介面渲染 =====
+function createUI() {
+  document.getElementById("in-buttons").innerHTML = ""; document.getElementById("out-buttons").innerHTML = "";
+  for (let i = 1; i <= 8; i++) {
+    document.getElementById("in-buttons").innerHTML += `
+      <div class="btn-item"><div class="img-frame"><img id="img-in-${i}" src="${IN_IMAGES[i]}" alt="IN ${i}"></div>
+      <div class="label" id="label-in-${i}">${IN_NAMES[i]}</div><button class="matrix-btn" data-in="${i}">IN ${i}</button></div>`;
+    document.getElementById("out-buttons").innerHTML += `
+      <div class="btn-item"><button class="matrix-btn" data-out="${i}">OUT ${i}</button>
+      <div class="label" id="label-out-${i}">${OUT_NAMES[i]}</div><div class="img-frame"><img id="img-out-${i}" src="" alt="NO SIGNAL"></div></div>`;
+  }
+  bindEvents();
+}
+
+function refreshLights() {
+  document.querySelectorAll("[data-out]").forEach(btn => {
+    const id = parseInt(btn.dataset.out); const isActive = (id === currentOut);
+    btn.classList.toggle("yellow", isActive); document.getElementById(`label-out-${id}`).classList.toggle("active", isActive);
+  });
+  const linkedIn = connections[currentOut];
+  document.querySelectorAll("[data-in]").forEach(btn => {
+    const id = parseInt(btn.dataset.in); const isActive = (id === linkedIn);
+    btn.classList.toggle("yellow", isActive); document.getElementById(`label-in-${id}`).classList.toggle("active", isActive);
+  });
+}
+
+function refreshImages() {
+  for (let i = 1; i <= 8; i++) document.getElementById(`img-in-${i}`).src = IN_IMAGES[i];
+  for (let o = 1; o <= 8; o++) {
+    const connectedIn = connections[o]; const imgEl = document.getElementById(`img-out-${o}`);
+    if (connectedIn && connectedIn !== 0 && IN_IMAGES[connectedIn]) {
+      imgEl.src = IN_IMAGES[connectedIn]; imgEl.style.display = "block";
+    } else { imgEl.src = ""; imgEl.style.display = "none"; }
+  }
+}
+
+function renderTable() {
+  let html = "<tr><th>OUT \\ IN</th>";
+  for (let i = 1; i <= 8; i++) html += `<th>IN ${i}<br>${IN_NAMES[i]}</th>`; html += "</tr>";
+  for (let o = 1; o <= 8; o++) {
+    html += `<tr><th><strong>OUT ${o}</strong><br>${OUT_NAMES[o]}</th>`;
+    for (let i = 1; i <= 8; i++) {
+      const isActive = (connections[o] === i); html += `<td class="${isActive ? 'active-cell' : ''}">${isActive ? '●' : ''}</td>`;
+    } html += "</tr>";
+  }
+  document.getElementById("matrix-table").innerHTML = html;
+}
+
+function bindEvents() {
+  document.querySelectorAll("[data-out]").forEach(btn => { btn.onclick = () => { currentOut = parseInt(btn.dataset.out); refreshLights(); }; });
+  document.querySelectorAll("[data-in]").forEach(btn => {
+    btn.onclick = () => {
+      if (!currentOut) return;
+      connections[currentOut] = parseInt(btn.dataset.in);
+      localStorage.setItem("matrix_connections", JSON.stringify(connections));
+      renderSceneButtons(); 
+      refreshLights(); refreshImages(); renderTable();
+    };
+  });
+}
+
+// ===== 設定面板邏輯 =====
+function toggleSettings() {
+  const panel = document.getElementById("settings-panel");
+  if (panel.style.display === "block") panel.style.display = "none";
+  else { buildSettingsUI(); renderSceneEditList(); panel.style.display = "block"; }
+}
+
+function buildSettingsUI() {
+  let html = "";
+  for(let i=1; i<=8; i++){
+    let selectOptions = `<option value="0" ${connections[i] === 0 ? 'selected' : ''}>無訊號</option>`;
+    for(let j=1; j<=8; j++) selectOptions += `<option value="${j}" ${connections[i] === j ? 'selected' : ''}>IN ${j} (${IN_NAMES[j]})</option>`;
+    html += `
+    <div class="setting-row">
+      <div class="setting-col"><label>頻道 ${i} IN 名稱</label><input type="text" id="edit-in-name-${i}" value="${IN_NAMES[i]}"></div>
+      <div class="setting-col"><label>頻道 ${i} OUT 名稱</label><input type="text" id="edit-out-name-${i}" value="${OUT_NAMES[i]}"></div>
+      <div class="setting-col"><label>開機預設連線 (OUT ${i})</label><select id="edit-conn-${i}">${selectOptions}</select></div>
+      <div class="setting-col wide"><label>頻道 ${i} IN 圖片 (貼網址或 Base64)</label><input type="text" id="edit-in-img-${i}" value="${IN_IMAGES[i]}" placeholder="輸入網址"></div>
+    </div>`;
+  }
+  document.getElementById("settings-content").innerHTML = html;
+}
+
+function saveSettings() {
+  for(let i=1; i<=8; i++){
+    IN_NAMES[i] = document.getElementById(`edit-in-name-${i}`).value; OUT_NAMES[i] = document.getElementById(`edit-out-name-${i}`).value;
+    IN_IMAGES[i] = document.getElementById(`edit-in-img-${i}`).value; connections[i] = parseInt(document.getElementById(`edit-conn-${i}`).value);
+  }
+  localStorage.setItem("matrix_in_names", JSON.stringify(IN_NAMES)); localStorage.setItem("matrix_out_names", JSON.stringify(OUT_NAMES));
+  localStorage.setItem("matrix_in_images", JSON.stringify(IN_IMAGES)); localStorage.setItem("matrix_connections", JSON.stringify(connections));
+  renderSceneButtons(); createUI(); refreshLights(); refreshImages(); renderTable(); toggleSettings(); alert("✅ 設定已儲存");
+}
+
+function exportSettings() {
+  const exportData = { inNames: IN_NAMES, outNames: OUT_NAMES, inImages: IN_IMAGES, connections: connections, presets: PRESETS };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a"); a.href = url; a.download = "SDI_Matrix_Full_Settings.json"; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+function triggerImport() { document.getElementById('import-file').click(); }
+
+function handleImport(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.inNames && data.outNames && data.inImages) {
+        IN_NAMES = data.inNames; OUT_NAMES = data.outNames; IN_IMAGES = data.inImages;
+        if(data.connections) connections = data.connections;
+        if(data.presets) PRESETS = data.presets; 
+        
+        localStorage.setItem("matrix_in_names", JSON.stringify(IN_NAMES)); localStorage.setItem("matrix_out_names", JSON.stringify(OUT_NAMES));
+        localStorage.setItem("matrix_in_images", JSON.stringify(IN_IMAGES)); localStorage.setItem("matrix_connections", JSON.stringify(connections)); localStorage.setItem("matrix_presets", JSON.stringify(PRESETS));
+        buildSettingsUI(); renderSceneEditList(); renderSceneButtons(); createUI(); refreshLights(); refreshImages(); renderTable(); alert("✅ 設定檔匯入成功！");
+      } else alert("❌ 檔案內容格式錯誤。");
+    } catch (err) { alert("❌ 檔案解析失敗。"); }
+  };
+  reader.readAsText(file); event.target.value = "";
+}
+
+function clearSettings() {
+  if(!confirm("確定要清除所有自訂設定(包含建立的場景)，並恢復出廠預設值嗎？\n此動作無法復原！")) return;
+  localStorage.clear(); 
+  IN_NAMES = Object.assign({}, defaultIN_NAMES); OUT_NAMES = Object.assign({}, defaultOUT_NAMES);
+  IN_IMAGES = Object.assign({}, defaultImages); connections = Object.assign({}, defaultConnections); PRESETS = Object.assign({}, defaultPresets); 
+  document.getElementById("mode-selector").value = "teaching"; changeMode();
+  renderSceneButtons(); createUI(); refreshLights(); refreshImages(); renderTable(); toggleSettings(); alert("✅ 已成功恢復出廠預設值！");
+}
+
+function init() {
+  document.getElementById("mode-selector").value = uiMode; changeMode();
+  renderSceneButtons(); createUI(); refreshLights(); refreshImages(); renderTable();
+}
+
+init();
+</script>
+</body>
+</html>
